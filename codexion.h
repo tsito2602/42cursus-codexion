@@ -6,7 +6,7 @@
 /*   By: tsito <tsito@student.42tokyo.jp>           +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/13 20:04:48 by tsito             #+#    #+#             */
-/*   Updated: 2026/12/14 16:00:34 by tsito            ###   ########.fr       */
+/*   Updated: 2026/12/14 18:26:32 by tsito            ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -41,7 +41,7 @@ typedef struct s_request
 typedef struct s_heap
 {
 	t_request			requests[HEAP_MAX];
-	int					req_count;
+	int					count;
 }						t_heap;
 
 typedef struct s_dongle
@@ -85,5 +85,7 @@ void					destroy_dongles(t_sim *sim, int n);
 void					free_dongles_and_coders(t_sim *sim);
 void					destroy_sim(t_sim *sim);
 int						init_sim(t_sim *sim, t_args *args);
+void					heap_push(t_heap *h, t_request req);
+t_request				heap_pop(t_heap *h);
 
 #endif
