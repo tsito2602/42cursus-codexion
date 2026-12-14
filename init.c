@@ -6,7 +6,7 @@
 /*   By: tsito <tsito@student.42tokyo.jp>           +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/14 14:42:29 by tsito             #+#    #+#             */
-/*   Updated: 2026/12/14 15:58:33 by tsito            ###   ########.fr       */
+/*   Updated: 2026/12/14 19:18:45 by tsito            ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -26,7 +26,7 @@ static int	init_dongle(t_dongle *d)
 	d->in_use = 0;
 	d->available_at = 0;
 	d->next_ticket = 0;
-	d->waiters.req_count = 0;
+	d->waiters.count = 0;
 	return (0);
 }
 
