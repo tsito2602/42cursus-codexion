@@ -6,7 +6,7 @@
 /*   By: tsito <tsito@student.42tokyo.jp>           +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/13 20:04:48 by tsito             #+#    #+#             */
-/*   Updated: 2026/12/13 20:56:20 by tsito            ###   ########.fr       */
+/*   Updated: 2026/12/14 16:00:34 by tsito            ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -17,19 +17,73 @@
 
 # define ARG_COUNT 8
 # define NUM_ARG_COUNT 7
+# define HEAP_MAX 2
 
 typedef struct s_args
 {
-	int		coders_count;
-	long	burnout_ms;
-	long	compile_ms;
-	long	debug_ms;
-	long	refactor_ms;
-	int		compiles_required;
-	long	cooldown_ms;
-	int		is_edf;
-}			t_args;
+	int					coders_count;
+	long				burnout_ms;
+	long				compile_ms;
+	long				debug_ms;
+	long				refactor_ms;
+	int					compiles_required;
+	long				cooldown_ms;
+	int					is_edf;
+}						t_args;
 
-int			parse_args(int ac, char **av, t_args *args);
+typedef struct s_request
+{
+	int					coder_id;
+	long				priority;
+	int					ticket;
+}						t_request;
+
+typedef struct s_heap
+{
+	t_request			requests[HEAP_MAX];
+	int					req_count;
+}						t_heap;
+
+typedef struct s_dongle
+{
+	pthread_mutex_t		mtx;
+	pthread_cond_t		cond;
+	t_heap				waiters;
+	int					in_use;
+	long				available_at;
+	int					next_ticket;
+}						t_dongle;
+
+typedef struct s_sim	t_sim;
+
+typedef struct s_coder
+{
+	int					id;
+	t_dongle			*first;
+	t_dongle			*second;
+	long				last_compile;
+	int					compile_count;
+	pthread_t			thread;
+	t_sim				*sim;
+}						t_coder;
+
+struct					s_sim
+{
+	t_args				args;
+	long				start;
+	int					is_stopped;
+	pthread_mutex_t		state_mtx;
+	pthread_mutex_t		log_mtx;
+	t_coder				*coders;
+	t_dongle			*dongles;
+	pthread_t			monitor;
+};
+
+int						parse_args(int ac, char **av, t_args *args);
+long					now_ms(void);
+void					destroy_dongles(t_sim *sim, int n);
+void					free_dongles_and_coders(t_sim *sim);
+void					destroy_sim(t_sim *sim);
+int						init_sim(t_sim *sim, t_args *args);
 
 #endif
