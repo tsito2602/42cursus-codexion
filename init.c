@@ -92,7 +92,7 @@ int	init_sim(t_sim *sim, t_args *args)
 		free_dongles_and_coders(sim);
 		return (1);
 	}
-	if (pthread_mutex_init(&sim->state_mtx, NULL) != 0)
+	if (pthread_mutex_init(&sim->progress_mtx, NULL) != 0)
 	{
 		destroy_dongles(sim, sim->args.coders_count);
 		free_dongles_and_coders(sim);
@@ -100,7 +100,7 @@ int	init_sim(t_sim *sim, t_args *args)
 	}
 	if (pthread_mutex_init(&sim->log_mtx, NULL) != 0)
 	{
-		pthread_mutex_destroy(&sim->state_mtx);
+		pthread_mutex_destroy(&sim->progress_mtx);
 		destroy_dongles(sim, sim->args.coders_count);
 		free_dongles_and_coders(sim);
 		return (1);

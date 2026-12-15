@@ -37,7 +37,7 @@ void	free_dongles_and_coders(t_sim *sim)
 void	destroy_sim(t_sim *sim)
 {
 	destroy_dongles(sim, sim->args.coders_count);
-	pthread_mutex_destroy(&sim->state_mtx);
+	pthread_mutex_destroy(&sim->progress_mtx);
 	pthread_mutex_destroy(&sim->log_mtx);
 	free_dongles_and_coders(sim);
 }

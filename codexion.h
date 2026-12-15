@@ -72,7 +72,7 @@ struct					s_sim
 	t_args				args;
 	long				start;
 	int					is_stopped;
-	pthread_mutex_t		state_mtx;
+	pthread_mutex_t		progress_mtx;
 	pthread_mutex_t		log_mtx;
 	t_coder				*coders;
 	t_dongle			*dongles;

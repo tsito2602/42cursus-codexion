@@ -20,9 +20,9 @@ static void	make_request(t_coder *c, t_dongle *d, t_request *req)
 	next = d->next_ticket;
 	if (c->sim->args.is_edf)
 	{
-		pthread_mutex_lock(&c->sim->state_mtx);
+		pthread_mutex_lock(&c->sim->progress_mtx);
 		req->priority = c->last_compile + c->sim->args.burnout_ms;
-		pthread_mutex_unlock(&c->sim->state_mtx);
+		pthread_mutex_unlock(&c->sim->progress_mtx);
 	}
 	else
 		req->priority = next;

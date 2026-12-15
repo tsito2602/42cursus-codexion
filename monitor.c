@@ -23,9 +23,9 @@ static int	check_burnout(t_sim *sim)
 	while (i < sim->args.coders_count)
 	{
 		c = &sim->coders[i++];
-		pthread_mutex_lock(&sim->state_mtx);
+		pthread_mutex_lock(&sim->progress_mtx);
 		last_compile = c->last_compile;
-		pthread_mutex_unlock(&sim->state_mtx);
+		pthread_mutex_unlock(&sim->progress_mtx);
 		if (now_ms() - last_compile >= sim->args.burnout_ms)
 		{
 			sim_stop(sim, c);
@@ -43,9 +43,9 @@ static int	check_all_coders_done(t_sim *sim)
 	i = 0;
 	while (i < sim->args.coders_count)
 	{
-		pthread_mutex_lock(&sim->state_mtx);
+		pthread_mutex_lock(&sim->progress_mtx);
 		compile_count = sim->coders[i++].compile_count;
-		pthread_mutex_unlock(&sim->state_mtx);
+		pthread_mutex_unlock(&sim->progress_mtx);
 		if (compile_count < sim->args.compiles_required)
 			return (0);
 	}

@@ -23,18 +23,18 @@ static int	coder_compile(t_coder *c)
 		return (1);
 	}
 	log_print(c, "has taken a dongle");
-	pthread_mutex_lock(&c->sim->state_mtx);
+	pthread_mutex_lock(&c->sim->progress_mtx);
 	c->last_compile = now_ms();
-	pthread_mutex_unlock(&c->sim->state_mtx);
+	pthread_mutex_unlock(&c->sim->progress_mtx);
 	log_print(c, "is compiling");
 	sleep_ms(c->sim, c->sim->args.compile_ms);
 	dongle_release(c, c->second);
 	dongle_release(c, c->first);
 	if (sim_is_stopped(c->sim))
 		return (1);
-	pthread_mutex_lock(&c->sim->state_mtx);
+	pthread_mutex_lock(&c->sim->progress_mtx);
 	c->compile_count++;
-	pthread_mutex_unlock(&c->sim->state_mtx);
+	pthread_mutex_unlock(&c->sim->progress_mtx);
 	return (0);
 }
 

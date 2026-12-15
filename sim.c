@@ -6,7 +6,7 @@
 /*   By: tsito <tsito@student.42tokyo.jp>           +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/14 19:12:09 by tsito             #+#    #+#             */
-/*   Updated: 2026/12/15 22:16:49 by tsito            ###   ########.fr       */
+/*   Updated: 2026/12/15 22:32:19 by tsito            ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -31,9 +31,9 @@ int	sim_is_stopped(t_sim *sim)
 {
 	int	is_stopped;
 
-	pthread_mutex_lock(&sim->state_mtx);
+	pthread_mutex_lock(&sim->log_mtx);
 	is_stopped = sim->is_stopped;
-	pthread_mutex_unlock(&sim->state_mtx);
+	pthread_mutex_unlock(&sim->log_mtx);
 	return (is_stopped);
 }
 
@@ -47,9 +47,9 @@ int	sim_run(t_sim *sim)
 	while (i < sim->args.coders_count)
 	{
 		c = &sim->coders[i++];
-		pthread_mutex_lock(&sim->state_mtx);
+		pthread_mutex_lock(&sim->progress_mtx);
 		c->last_compile = sim->start;
-		pthread_mutex_unlock(&sim->state_mtx);
+		pthread_mutex_unlock(&sim->progress_mtx);
 		pthread_create(&c->thread, NULL, coder_routine, c);
 	}
 	pthread_create(&sim->monitor, NULL, monitor_routine, sim);
@@ -66,9 +66,7 @@ int	sim_run(t_sim *sim)
 void	sim_stop(t_sim *sim, t_coder *burned)
 {
 	pthread_mutex_lock(&sim->log_mtx);
-	pthread_mutex_lock(&sim->state_mtx);
 	sim->is_stopped = 1;
-	pthread_mutex_unlock(&sim->state_mtx);
 	if (burned != NULL)
 		printf("%ld %d %s\n", now_ms() - sim->start, burned->id + 1,
 			"burned out");
