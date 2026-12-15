@@ -6,7 +6,7 @@
 /*   By: tsito <tsito@student.42tokyo.jp>           +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/13 20:04:48 by tsito             #+#    #+#             */
-/*   Updated: 2026/12/15 13:09:26 by tsito            ###   ########.fr       */
+/*   Updated: 2026/12/15 14:58:10 by tsito            ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -92,5 +92,6 @@ t_request				heap_pop(t_heap *h);
 int						sim_is_stopped(t_sim *sim);
 int						dongle_take(t_coder *c, t_dongle *d);
 void					dongle_release(t_coder *c, t_dongle *d);
+void					*coder_routine(void *arg);
 
 #endif
