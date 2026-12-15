@@ -6,7 +6,7 @@
 /*   By: tsito <tsito@student.42tokyo.jp>           +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/13 20:04:48 by tsito             #+#    #+#             */
-/*   Updated: 2026/12/14 19:18:34 by tsito            ###   ########.fr       */
+/*   Updated: 2026/12/15 13:09:26 by tsito            ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -81,8 +81,10 @@ struct					s_sim
 
 int						parse_args(int ac, char **av, t_args *args);
 long					now_ms(void);
+void					sleep_ms(t_sim *sim, long ms);
 void					destroy_dongles(t_sim *sim, int n);
 void					free_dongles_and_coders(t_sim *sim);
+void					log_print(t_coder *c, const char *msg);
 void					destroy_sim(t_sim *sim);
 int						init_sim(t_sim *sim, t_args *args);
 void					heap_push(t_heap *h, t_request req);
