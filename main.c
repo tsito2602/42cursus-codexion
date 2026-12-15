@@ -6,7 +6,7 @@
 /*   By: tsito <tsito@student.42tokyo.jp>           +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/13 20:58:26 by tsito             #+#    #+#             */
-/*   Updated: 2026/12/14 18:28:13 by tsito            ###   ########.fr       */
+/*   Updated: 2026/12/15 20:29:26 by tsito            ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -36,6 +36,7 @@ int	main(int ac, char **av)
 		fprintf(stderr, "Error: failed to initialize simulation\n");
 		return (1);
 	}
+	sim_run(&sim);
 	destroy_sim(&sim);
 	return (0);
 }
