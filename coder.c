@@ -6,7 +6,7 @@
 /*   By: tsito <tsito@student.42tokyo.jp>           +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/14 23:10:05 by tsito             #+#    #+#             */
-/*   Updated: 2026/12/16 19:02:12 by tsito            ###   ########.fr       */
+/*   Updated: 2026/12/16 23:44:32 by tsito            ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -16,7 +16,7 @@ static int	coder_compile(t_coder *c)
 {
 	pthread_mutex_t	*mtx;
 
-	if (c->left == c->right)
+	if (c->first == c->second)
 	{
 		log_print(c, "has taken a dongle");
 		sleep_ms(c->sim, c->sim->args.burnout_ms);
@@ -58,6 +58,8 @@ void	*coder_routine(void *arg)
 	t_coder	*c;
 
 	c = (t_coder *)arg;
+	if (!sim_is_stopped(c->sim) && c->id % 2 == 1)
+		sleep_ms(c->sim, c->sim->args.compile_ms / 2);
 	while (!sim_is_stopped(c->sim))
 	{
 		if (coder_compile(c) != 0)

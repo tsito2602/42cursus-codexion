@@ -6,7 +6,7 @@
 /*   By: tsito <tsito@student.42tokyo.jp>           +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/14 19:12:09 by tsito             #+#    #+#             */
-/*   Updated: 2026/12/16 20:07:10 by tsito            ###   ########.fr       */
+/*   Updated: 2026/12/16 23:42:37 by tsito            ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -41,15 +41,23 @@ int	sim_is_stopped(t_sim *sim)
 
 void	sim_stop(t_sim *sim, t_coder *burned)
 {
+	int			i;
+	t_dongle	*d;
+
 	pthread_mutex_lock(&sim->log_mtx);
 	sim->is_stopped = 1;
 	if (burned != NULL)
 		printf("%ld %d %s\n", now_ms() - sim->start, burned->id + 1,
 			"burned out");
 	pthread_mutex_unlock(&sim->log_mtx);
-	pthread_mutex_lock(&sim->dongles_mtx);
-	pthread_cond_broadcast(&sim->dongles_cond);
-	pthread_mutex_unlock(&sim->dongles_mtx);
+	i = 0;
+	while (i < sim->args.coders_count)
+	{
+		d = &sim->dongles[i++];
+		pthread_mutex_lock(&d->mtx);
+		pthread_cond_broadcast(&d->cond);
+		pthread_mutex_unlock(&d->mtx);
+	}
 }
 
 int	sim_run(t_sim *sim)

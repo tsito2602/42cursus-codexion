@@ -6,7 +6,7 @@
 /*   By: tsito <tsito@student.42tokyo.jp>           +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/13 20:04:48 by tsito             #+#    #+#             */
-/*   Updated: 2026/12/16 18:34:04 by tsito            ###   ########.fr       */
+/*   Updated: 2026/12/16 23:14:09 by tsito            ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -45,6 +45,8 @@ typedef struct s_heap
 
 typedef struct s_dongle
 {
+	pthread_mutex_t		mtx;
+	pthread_cond_t		cond;
 	t_heap				waiters;
 	int					in_use;
 	long				available_at;
@@ -55,8 +57,8 @@ typedef struct s_sim	t_sim;
 typedef struct s_coder
 {
 	int					id;
-	t_dongle			*left;
-	t_dongle			*right;
+	t_dongle			*first;
+	t_dongle			*second;
 	long				last_compile;
 	int					compile_count;
 	pthread_t			thread;
@@ -68,8 +70,6 @@ struct					s_sim
 	t_args				args;
 	long				start;
 	int					is_stopped;
-	pthread_mutex_t		dongles_mtx;
-	pthread_cond_t		dongles_cond;
 	pthread_mutex_t		progress_mtx;
 	pthread_mutex_t		log_mtx;
 	t_coder				*coders;
@@ -82,6 +82,7 @@ long					now_ms(void);
 void					sleep_ms(t_sim *sim, long ms);
 void					free_dongles_and_coders(t_sim *sim);
 void					log_print(t_coder *c, const char *msg);
+void					destroy_dongles(t_sim *sim, int n);
 void					destroy_sim(t_sim *sim);
 int						init_sim(t_sim *sim, t_args *args);
 void					heap_push(t_heap *h, t_request req);

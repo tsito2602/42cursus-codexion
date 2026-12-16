@@ -14,7 +14,11 @@
 
 static int	is_served_before(t_request *a, t_request *b)
 {
-	return (a->priority < b->priority);
+	if (a->priority != b->priority)
+		return (a->priority < b->priority);
+	if (a->coder_id % 2 != b->coder_id % 2)
+		return (a->coder_id % 2 == 0);
+	return (a->coder_id < b->coder_id);
 }
 
 static void	req_swap(t_request *a, t_request *b)
