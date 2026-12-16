@@ -6,7 +6,7 @@
 /*   By: tsito <tsito@student.42tokyo.jp>           +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/15 20:32:46 by tsito             #+#    #+#             */
-/*   Updated: 2026/12/15 22:18:53 by tsito            ###   ########.fr       */
+/*   Updated: 2026/12/16 19:35:22 by tsito            ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -58,7 +58,7 @@ void	*monitor_routine(void *arg)
 	t_sim	*sim;
 
 	sim = (t_sim *)arg;
-	while (1)
+	while (!sim_is_stopped(sim))
 	{
 		if (check_burnout(sim) != 0)
 			return (NULL);
@@ -66,4 +66,5 @@ void	*monitor_routine(void *arg)
 			return (NULL);
 		usleep(1000);
 	}
+	return (NULL);
 }

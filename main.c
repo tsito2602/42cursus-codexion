@@ -36,7 +36,12 @@ int	main(int ac, char **av)
 		fprintf(stderr, "Error: failed to initialize simulation\n");
 		return (1);
 	}
-	sim_run(&sim);
+	if (sim_run(&sim) != 0)
+	{
+		destroy_sim(&sim);
+		fprintf(stderr, "Error: failed to create threads\n");
+		return (1);
+	}
 	destroy_sim(&sim);
 	return (0);
 }

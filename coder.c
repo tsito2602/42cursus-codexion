@@ -6,7 +6,7 @@
 /*   By: tsito <tsito@student.42tokyo.jp>           +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/14 23:10:05 by tsito             #+#    #+#             */
-/*   Updated: 2026/12/15 14:58:24 by tsito            ###   ########.fr       */
+/*   Updated: 2026/12/16 19:02:12 by tsito            ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -14,27 +14,30 @@
 
 static int	coder_compile(t_coder *c)
 {
-	if (dongle_take(c, c->first) != 0)
-		return (1);
-	log_print(c, "has taken a dongle");
-	if (dongle_take(c, c->second) != 0)
+	pthread_mutex_t	*mtx;
+
+	if (c->left == c->right)
 	{
-		dongle_release(c, c->first);
+		log_print(c, "has taken a dongle");
+		sleep_ms(c->sim, c->sim->args.burnout_ms);
 		return (1);
 	}
+	mtx = &c->sim->progress_mtx;
+	if (dongles_take(c) != 0)
+		return (1);
 	log_print(c, "has taken a dongle");
-	pthread_mutex_lock(&c->sim->progress_mtx);
+	log_print(c, "has taken a dongle");
+	pthread_mutex_lock(mtx);
 	c->last_compile = now_ms();
-	pthread_mutex_unlock(&c->sim->progress_mtx);
+	pthread_mutex_unlock(mtx);
 	log_print(c, "is compiling");
 	sleep_ms(c->sim, c->sim->args.compile_ms);
-	dongle_release(c, c->second);
-	dongle_release(c, c->first);
+	dongles_release(c);
 	if (sim_is_stopped(c->sim))
 		return (1);
-	pthread_mutex_lock(&c->sim->progress_mtx);
+	pthread_mutex_lock(mtx);
 	c->compile_count++;
-	pthread_mutex_unlock(&c->sim->progress_mtx);
+	pthread_mutex_unlock(mtx);
 	return (0);
 }
 

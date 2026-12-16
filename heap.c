@@ -6,18 +6,14 @@
 /*   By: tsito <tsito@student.42tokyo.jp>           +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/14 17:10:15 by tsito             #+#    #+#             */
-/*   Updated: 2026/12/14 18:12:54 by tsito            ###   ########.fr       */
+/*   Updated: 2026/12/16 17:19:30 by tsito            ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "codexion.h"
 
-/* Returns 1 if a is served before b, else 0. */
-/* Lower priority first, then lower ticket. */
 static int	is_served_before(t_request *a, t_request *b)
 {
-	if (a->priority == b->priority)
-		return (a->ticket < b->ticket);
 	return (a->priority < b->priority);
 }
 
@@ -82,14 +78,27 @@ void	heap_push(t_heap *h, t_request req)
 	}
 }
 
-/* Removes and returns the request served first. */
-t_request	heap_pop(t_heap *h)
+void	heap_remove(t_heap *h, int coder_id)
 {
-	t_request	top;
+	int	i;
+	int	parent;
 
-	top = h->requests[0];
+	i = 0;
+	while (i < h->count)
+	{
+		if (h->requests[i].coder_id == coder_id)
+			break ;
+		i++;
+	}
+	if (i == h->count)
+		return ;
+	while (i > 0)
+	{
+		parent = (i - 1) / 2;
+		req_swap(&h->requests[parent], &h->requests[i]);
+		i = parent;
+	}
 	h->count--;
 	h->requests[0] = h->requests[h->count];
 	sift_down(h);
-	return (top);
 }
