@@ -36,9 +36,9 @@ out if they have not started compiling within `time_to_burnout` milliseconds
 of their previous compile (or of the start of the simulation).
 
 Each coder runs in its own thread. When two coders want the same dongle, the
-dongle is granted according to the chosen scheduler: `fifo` serves requests
-in arrival order, and `edf` serves the coder with the earliest burnout
-deadline. A released dongle stays unavailable for `dongle_cooldown`
+dongle is granted according to the chosen scheduler: `fifo` serves coders in
+the order they join the queue, and `edf` serves the coder with the earliest
+burnout deadline. A released dongle stays unavailable for `dongle_cooldown`
 milliseconds. A separate monitor thread detects burnout and stops the
 simulation, or stops it once every coder has compiled enough times.
 
@@ -56,23 +56,26 @@ make                                            # build ./codexion
 ./codexion 4 410 200 100 100 5 0 edf            # run a simulation
 ~~~
 
-Arguments, all mandatory and in this order:
+All arguments are mandatory:
+
+~~~sh
+./codexion number_of_coders time_to_burnout time_to_compile time_to_debug \
+           time_to_refactor number_of_compiles_required dongle_cooldown scheduler
+~~~
 
 | Argument | Unit | Meaning |
 | --- | --- | --- |
-| `number_of_coders` | | Number of coders and of dongles |
-| `time_to_burnout` | ms | Maximum time between two compile starts |
-| `time_to_compile` | ms | Time spent compiling, holding two dongles |
-| `time_to_debug` | ms | Time spent debugging |
-| `time_to_refactor` | ms | Time spent refactoring |
-| `number_of_compiles_required` | | The simulation stops once every coder has compiled this many times |
-| `dongle_cooldown` | ms | Time a released dongle stays unavailable |
-| `scheduler` | | `fifo` or `edf` |
+| `number_of_coders` | | Number of coders and dongles |
+| `time_to_burnout` | ms | Max time between two compile starts |
+| `time_to_compile` | ms | Compile time, holding two dongles |
+| `time_to_debug` | ms | Debug time |
+| `time_to_refactor` | ms | Refactor time |
+| `number_of_compiles_required` | | Stop when every coder has compiled this many times |
+| `dongle_cooldown` | ms | Time a returned dongle stays unavailable |
+| `scheduler` | | `fifo`: first in the queue first. `edf`: earliest deadline (`last_compile + time_to_burnout`) first |
 
-The seven numbers must be written with digits only (no sign) and be at most
-`INT_MAX`. `number_of_coders` must be at least 1; the other numbers may be 0.
-The scheduler must be exactly `fifo` or `edf`. Any other input prints a usage
-message to standard error and exits with status 1.
+Numbers are digits only, from 0 to `INT_MAX` (`number_of_coders` from 1).
+Invalid input prints a usage message and exits with status 1.
 
 Makefile rules:
 
@@ -138,7 +141,7 @@ dongles.
 
 | Scheduler | Priority of a request (smaller is served first) |
 | --- | --- |
-| `fifo` | Time of the request |
+| `fifo` | Time the coder joined the queue |
 | `edf` | `last_compile + time_to_burnout`, where `last_compile` is the start of the previous compile |
 
 **2. When a dongle is ready**
@@ -401,7 +404,7 @@ AI was used in the following areas of the project:
 | Design support | Discussing how to take two dongles without deadlock, the tie-break rule, the delayed start, and one mutex per dongle |
 | Code review | Reviewing the code written by the author and pointing out bugs and Norm errors |
 | Testing | Writing shell loops for repeated runs, `-fsanitize=thread` and `leaks` |
-| `README.md` | Generating a first draft and the English translation |
+| `README.md` | Proofreading and generating the English translation |
 
 All generated content was checked against the subject with `norminette`,
 `-fsanitize=thread`, `leaks`, and repeated runs of the inputs above. These
@@ -424,7 +427,7 @@ Codexionはスレッドと共有資源を扱う42cursusの課題である。`N`�
 ミリ秒以内に次のcompileを始められないと、そのコーダーはburn outする。
 
 コーダーは1人1スレッドで動く。2人が同じドングルを求めたときは、指定した
-schedulerで渡す相手を決める。`fifo`は申し込んだ順、`edf`はburn outの締め切りが
+schedulerで渡す相手を決める。`fifo`は列に並んだ順、`edf`はburn outの締め切りが
 早い順に渡す。返されたドングルは`dongle_cooldown`ミリ秒のあいだ使えない。
 モニター用の別スレッドがburn outを見つけてシミュレーションを止める。全員が
 決められた回数compileしたときも止める。
@@ -442,23 +445,26 @@ make                                            # ./codexionを作る
 ./codexion 4 410 200 100 100 5 0 edf            # シミュレーションを動かす
 ~~~
 
-引数は全部必須で、次の順に渡す。
+引数は全部必須である。
+
+~~~sh
+./codexion number_of_coders time_to_burnout time_to_compile time_to_debug \
+           time_to_refactor number_of_compiles_required dongle_cooldown scheduler
+~~~
 
 | 引数 | 単位 | 意味 |
 | --- | --- | --- |
-| `number_of_coders` | | コーダーの人数。ドングルの数も同じ |
+| `number_of_coders` | | コーダーとドングルの数 |
 | `time_to_burnout` | ms | compileを始めてから次に始めるまでの上限 |
-| `time_to_compile` | ms | compileにかかる時間。この間ドングルを2個持つ |
-| `time_to_debug` | ms | debugにかかる時間 |
-| `time_to_refactor` | ms | refactorにかかる時間 |
+| `time_to_compile` | ms | compileの時間。この間ドングルを2個持つ |
+| `time_to_debug` | ms | debugの時間 |
+| `time_to_refactor` | ms | refactorの時間 |
 | `number_of_compiles_required` | | 全員がこの回数compileしたら止まる |
 | `dongle_cooldown` | ms | 返されたドングルが使えない時間 |
-| `scheduler` | | `fifo`か`edf` |
+| `scheduler` | | `fifo`は列に並んだ順、`edf`は締め切り（`last_compile + time_to_burnout`）の早い順に渡す |
 
-7個の数は数字だけで書き（符号は付けない）、`INT_MAX`以下にする。
-`number_of_coders`は1以上で、ほかの数は0でもよい。schedulerは`fifo`か`edf`
-そのものにする。それ以外の入力では、標準エラーに使い方を出して終了コード1で
-終わる。
+数は数字だけで書き、0から`INT_MAX`までにする（`number_of_coders`は1から）。
+間違った入力では使い方を出し、終了コード1で終わる。
 
 Makefileのルール
 
@@ -521,7 +527,7 @@ make re       # 全部作り直す
 
 | scheduler | 申し込みのpriority（小さい方を先に渡す） |
 | --- | --- |
-| `fifo` | 申し込んだ時刻 |
+| `fifo` | 列に並んだ時刻 |
 | `edf` | `last_compile + time_to_burnout`。`last_compile`は前回compileを始めた時刻 |
 
 **2. ドングルを取れる条件**
@@ -770,7 +776,7 @@ AIは次の部分で利用した。
 | 設計の補助 | デッドロックを起こさずにドングルを2個取る方法、同点の決まり、開始の遅らせ方、ドングルごとのmutexの検討 |
 | コードのレビュー | 作者が書いたコードのレビューと、誤りやNormの違反の指摘 |
 | テスト | 繰り返し実行、`-fsanitize=thread`、`leaks`のためのシェルのループの作成 |
-| `README.md` | 下書きと英語訳の生成 |
+| `README.md` | 校正と英語訳の生成 |
 
 生成した内容はすべて、課題文、`norminette`、`-fsanitize=thread`、`leaks`、上の
 入力の繰り返し実行に照らして確認している。レビューの透明性を保つために利用箇所を
