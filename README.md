@@ -158,13 +158,13 @@ sleep until one of the dongles changes, then check again.
 
 ~~~mermaid
 flowchart TD
-    A["Lock first, then second"] --> B["Push the request<br/>into both queues"]
-    B --> C{"Simulation stopped?"}
+    A["Lock first,<br/>then second"] --> B["Push the request<br/>into both queues"]
+    B --> C{"Stopped?"}
     C -- Yes --> G["Unlock and stop"]
-    C -- No --> D{"Both dongles ready?"}
-    D -- Yes --> E["Remove the request from both queues,<br/>mark both dongles in use"]
-    E --> F["Unlock and compile"]
-    D -- No --> W["Sleep on the dongle<br/>that is not ready"]
+    C -- No --> D{"Both dongles<br/>ready?"}
+    D -- Yes --> E["Leave both<br/>queues, mark<br/>both dongles<br/>in use"]
+    E --> F["Unlock and<br/>compile"]
+    D -- No --> W["Sleep on the<br/>dongle that<br/>is not ready"]
     W --> C
 ~~~
 
@@ -543,12 +543,12 @@ make re       # 全部作り直す
 
 ~~~mermaid
 flowchart TD
-    A["firstの次にsecondの<br/>mutexを持つ"] --> B["2個の列に<br/>申し込みを入れる"]
+    A["firstと<br/>secondの<br/>mutexを<br/>順に持つ"] --> B["2個の列に<br/>申し込みを<br/>入れる"]
     B --> C{"止まった?"}
-    C -- はい --> G["mutexを放して終わる"]
+    C -- はい --> G["mutexを<br/>放して<br/>終わる"]
     C -- いいえ --> D{"2個とも取れる?"}
-    D -- はい --> E["2個の列から申し込みを外し、<br/>2個を使用中にする"]
-    E --> F["mutexを放してcompileする"]
+    D -- はい --> E["2個の列から<br/>申し込みを<br/>外し、2個を<br/>使用中にする"]
+    E --> F["mutexを<br/>放して<br/>compileする"]
     D -- いいえ --> W["取れない方の<br/>ドングルで眠る"]
     W --> C
 ~~~
