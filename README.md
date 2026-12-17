@@ -798,7 +798,7 @@ compileできないコーダーは次のように待つ。
   のロック、条件変数、並行処理のバグの章
 - [食事する哲学者の問題](https://ja.wikipedia.org/wiki/食事する哲学者の問題)
 - [デッドロック](https://ja.wikipedia.org/wiki/デッドロック)
-- [Earliest deadline first scheduling](https://en.wikipedia.org/wiki/Earliest_deadline_first_scheduling)
+- [Earliest Deadline First](https://ja.wikipedia.org/wiki/Earliest_Deadline_First)
 - [二分ヒープ](https://ja.wikipedia.org/wiki/二分ヒープ)
 
 ### AI usage
