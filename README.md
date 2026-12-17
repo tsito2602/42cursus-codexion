@@ -225,11 +225,11 @@ both queues, so `P` waits only for a dongle in use (returned after
 overtakes `P` only with a smaller priority, so under `edf` the earliest
 deadline is never overtaken by a later one.
 
-This guarantees the order, not success for every input. With
-`4 310 200 100 100 5 0`, only two coders compile at once (0 to 200, then 200 to
-400), so the first pair misses its 310 ms deadline. `fifo` ignores deadlines:
-`6 410 200 100 100 10 0 fifo`, with 10 ms of margin, burned out once in 80
-runs. The subject requires liveness only under `edf`.
+This guarantees the order, not success for every input. For example,
+`4 310 200 100 100 5 0` lets only two coders compile at once, so it always
+burns out. `fifo` ignores deadlines, so it can burn out when the margin is
+small. The subject requires liveness only under `edf` with feasible
+parameters.
 
 ### Cooldown handling
 
@@ -252,15 +252,12 @@ same lock. Two logs never share a line, and nothing is printed after the stop.
 
 ### Lost wake-up
 
-A coder checks the dongles and then sleeps. If the neighbor returned the
-dongle and signaled in between, nobody would receive the signal, and the coder
-would sleep forever.
-
-The coder holds `d->mtx` from the check until `pthread_cond_wait` releases it
-while sleeping. The neighbor needs `d->mtx` to return the dongle and signal,
-so the signal always comes after the coder is asleep. After waking, the coder
-always checks again, because a thread can wake without a signal (spurious
-wake-up) or find that another coder took the dongle first.
+A coder holds `d->mtx` from finding the dongle not ready until
+`pthread_cond_wait` releases it while sleeping. The neighbor needs `d->mtx` to
+return the dongle and signal, so a signal can never arrive before the coder is
+asleep and get lost.
+Waking does not mean the dongle can be taken (a spurious wake-up, or another
+coder woke first and took it), so the coder always checks again after waking.
 
 ### Uneven start
 
@@ -632,11 +629,8 @@ priorityが同じになることがある。たとえば開始直後の`edf`で�
 後から来た人は、priorityが`P`より小さくなければ`P`を追い越せない。
 `edf`では、締め切りが一番早い人が遅い人に追い越されることはない。
 
-これは順番の保証で、どの入力でも間に合うという保証ではない。
-`4 310 200 100 100 5 0`では同時にcompileできるのが2人だけで、1組目は0〜200、2組目は200〜400にcompileする。
-1組目は締め切りの310までに次を始められない。
-`fifo`は締め切りを見ずに渡す。余裕が10ミリ秒の`6 410 200 100 100 10 0 fifo`は、80回中1回burn outした。
-課題がburn outしないことを求めているのは`edf`だけである。
+これは順番の保証で、どの入力でも間に合う保証ではない。たとえば`4 310 200 100 100 5 0`は2人ずつしかcompileできないので、必ず間に合わない。
+`fifo`は締め切りを見ずに渡すので、余裕の少ない入力ではburn outすることがある。課題がburn outしないことを求めているのは、間に合う値での`edf`だけである。
 
 ### クールダウン
 
@@ -657,12 +651,8 @@ priorityが同じになることがある。たとえば開始直後の`edf`で�
 
 ### 起こす合図の取りこぼし
 
-コーダーはドングルを取れないと分かってから眠る。
-その間に隣の人がドングルを返して合図を出すと、合図は誰にも届かず、コーダーは眠ったまま起きない。
-
-これを防ぐため、コーダーは調べてから眠るまで`d->mtx`を持ち続け、`pthread_cond_wait`が眠るときに放す。
-隣の人も`d->mtx`を持たないとドングルを返して合図を出せないので、合図は必ずコーダーが眠った後に出る。
-起きた後は、取れるかを必ず調べ直す。合図なしに起きること（spurious wakeup）や、先に起きた人が取っていることがあるからである。
+コーダーは、取れないと調べてから眠るまで`d->mtx`を持ち続け、`pthread_cond_wait`が眠るときに放す。隣の人は`d->mtx`を持たないとドングルを返して合図を出せないので、合図が眠る前に来て届かずに終わることはない。
+起きても取れるとは限らない（spurious wakeup、先に起きた人が取る）ので、起きたら必ず調べ直す。
 
 ### 開始のずれ
 
