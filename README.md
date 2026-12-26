@@ -176,8 +176,7 @@ before an odd neighbor. With `6 410 200 100 100 10 0`, this caused a burnout in
 So even-numbered coders wait `time_to_compile / 2` before their first request.
 Odd-numbered coders queue first, and even-numbered coders queue before those
 compiles end. This costs no time, since even-numbered coders cannot compile
-before their neighbors finish anyway. With 200 coders, the first 100 compiles
-all start with odd-numbered coders.
+before their neighbors finish anyway.
 
 **5. One coder**
 
@@ -225,9 +224,7 @@ both queues, so `P` waits only for a dongle in use (returned after
 overtakes `P` only with a smaller priority, so under `edf` the earliest
 deadline is never overtaken by a later one.
 
-This guarantees the order, not success for every input. For example,
-`4 310 200 100 100 5 0` lets only two coders compile at once, so it always
-burns out. `fifo` ignores deadlines, so it can burn out when the margin is
+`fifo` ignores deadlines, so it can burn out when the margin is
 small. The subject requires liveness only under `edf` with feasible
 parameters.
 
@@ -588,7 +585,6 @@ priorityが同じになることがある。たとえば開始直後の`edf`で�
 そこで偶数の人は、最初の申し込みの前に`time_to_compile / 2`待つ。
 奇数の人が先に列へ入り、偶数の人はそのcompileが終わる前に列へ入る。
 偶数の人は隣のcompileが終わるまでどのみち始められないので、締め切りは変わらない。
-200人のとき、最初の100回のcompileは全部奇数の人が始めた。
 
 **5. コーダーが1人のとき**
 
@@ -629,7 +625,6 @@ priorityが同じになることがある。たとえば開始直後の`edf`で�
 後から来た人は、priorityが`P`より小さくなければ`P`を追い越せない。
 `edf`では、締め切りが一番早い人が遅い人に追い越されることはない。
 
-これは順番の保証で、どの入力でも間に合う保証ではない。たとえば`4 310 200 100 100 5 0`は2人ずつしかcompileできないので、必ず間に合わない。
 `fifo`は締め切りを見ずに渡すので、余裕の少ない入力ではburn outすることがある。課題がburn outしないことを求めているのは、間に合う値での`edf`だけである。
 
 ### クールダウン
