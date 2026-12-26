@@ -6,7 +6,7 @@
 /*   By: tsito <tsito@student.42tokyo.jp>           +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/13 20:16:24 by tsito             #+#    #+#             */
-/*   Updated: 2026/12/13 20:57:08 by tsito            ###   ########.fr       */
+/*   Updated: 2026/12/26 14:25:00 by tsito            ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -14,7 +14,7 @@
 #include <limits.h>
 #include <string.h>
 
-int static	parse_num(const char *s, long *out)
+static int	parse_num(const char *s, long *out)
 {
 	long	n;
 	int		i;
@@ -36,7 +36,7 @@ int static	parse_num(const char *s, long *out)
 	return (0);
 }
 
-int static	parse_scheduler(const char *s, int *is_edf)
+static int	parse_scheduler(const char *s, int *is_edf)
 {
 	if (!strcmp(s, "fifo"))
 		*is_edf = 0;
