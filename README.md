@@ -201,91 +201,143 @@ following.
 
 ## Blocking cases handled
 
-The concurrency problems this program handles, and how.
+Each concurrency issue this program handles is described in two parts: what
+could go wrong, and how the program prevents it.
 
 ### Deadlock and Coffman's conditions
 
-A deadlock needs all four Coffman conditions: mutual exclusion, hold and wait,
-no preemption, and circular wait. The program breaks one of them for dongles
-and one for mutexes.
+A deadlock happens only when all four of the following conditions (Coffman's
+conditions) hold at once:
 
-- Dongles: no *hold and wait*. While holding both dongle mutexes, a coder
-  takes both dongles in one step, or none. A waiting coder holds no dongle,
-  and dongles are held only while compiling, which always ends after
+1. Mutual exclusion: a resource can be used by only one thread at a time.
+2. Hold and wait: a thread holds one resource while it waits for another.
+3. No preemption: a resource cannot be taken away from the thread holding it.
+4. Circular wait: the waits form a cycle, such as A waiting for B while B
+   waits for A.
+
+Breaking any one of them is enough. This program breaks one condition for the
+dongles and another one for the mutexes.
+
+- For the dongles, it breaks "hold and wait". A coder takes both dongles at
+  once, or none. They never hold one dongle while waiting for the other. They
+  hold the dongles only while compiling, and compiling always ends after
   `time_to_compile`.
-- Mutexes: no *circular wait*. Every thread locks mutexes in the same order
-  (see [Lock order](#lock-order)).
+- For the mutexes, it breaks "circular wait". Every thread locks mutexes in
+  the same fixed order (see [Lock order](#lock-order)), so the waits can never
+  form a cycle.
 
 ### Starvation
 
-Let `P` be the waiting coder with the smallest priority. `P` is at the top of
-both queues, so `P` waits only for a dongle in use (returned after
-`time_to_compile`) or a cooldown (over after `dongle_cooldown`). A later coder
-overtakes `P` only with a smaller priority, so under `edf` the earliest
-deadline is never overtaken by a later one.
+Starvation means a coder never gets the dongles while others keep taking them.
 
-`fifo` ignores deadlines, so it can burn out when the margin is
-small. The subject requires liveness only under `edf` with feasible
-parameters.
+Let `P` be the waiting coder with the smallest priority. `P` is at the top of
+the queue of both dongles they need, so `P` waits in only two cases:
+
+- A neighbor is using the dongle. It comes back when the compile ends.
+- The dongle is in cooldown. It becomes usable after `dongle_cooldown`.
+
+A coder who requests later cannot pass `P` unless their priority is smaller
+than `P`'s. Under `edf`, the coder with the nearest deadline is never passed by
+a coder with a later deadline.
+
+`fifo` serves coders in request order without looking at deadlines, so a
+coder can burn out when the values leave little slack. The subject requires
+no burnout only for `edf` with feasible values.
 
 ### Cooldown handling
 
-Each dongle stores `available_at`, the end of its cooldown. A coder waiting
-only for the cooldown sleeps with `pthread_cond_timedwait` until
-`available_at`, so they wake on time even if nobody signals.
+Each dongle keeps `available_at`, the time when its cooldown ends.
+A coder who only waits for the cooldown sleeps in `pthread_cond_timedwait`
+until `available_at`. They wake up at that time by themselves, even if no
+other thread signals.
 
 ### Precise burnout detection
 
-`last_compile` is set when each compile starts. The monitor checks every coder
-about once per millisecond and reports a burnout as soon as
-`now - last_compile >= time_to_burnout`. It sets `is_stopped` and prints
-`burned out` under the same `log_mtx`, so no log can follow it. With one coder
-and `time_to_burnout` 800, it is printed at 800 or 801.
+`last_compile` is set to the current time each time a compile starts.
+About every millisecond, the monitor checks every coder. As soon as
+`now - last_compile >= time_to_burnout` holds for a coder, it prints
+`burned out`.
+Setting `is_stopped` and printing `burned out` happen one after the other
+while the monitor holds `log_mtx`, so no other log line can appear after
+`burned out`.
+For example, with one coder and a `time_to_burnout` of 800, `burned out`
+appears at 800 or 801.
 
 ### Log serialization
 
-Every log is printed under `log_mtx`, after checking `is_stopped` under the
-same lock. Two logs never share a line, and nothing is printed after the stop.
+Every log line is printed while holding `log_mtx`. Before printing, the
+thread checks `is_stopped` under the same `log_mtx`.
+So two messages never mix on one line, and nothing is printed after the stop.
 
 ### Lost wake-up
 
-A coder holds `d->mtx` from finding the dongle not ready until
-`pthread_cond_wait` releases it while sleeping. The neighbor needs `d->mtx` to
-return the dongle and signal, so a signal can never arrive before the coder is
-asleep and get lost.
-Waking does not mean the dongle can be taken (a spurious wake-up, or another
-coder woke first and took it), so the coder always checks again after waking.
+**What could go wrong**: after a coder sees that the dongle cannot be taken
+yet, and before they actually go to sleep, a neighbor may return the dongle
+and signal. A signal reaches only threads that are already asleep. The coder
+would miss it and keep sleeping even though the dongle is free.
+
+**How it is prevented**: the coder holds `d->mtx` from the check until they
+go to sleep. `pthread_cond_wait` releases `d->mtx` at the same moment the
+coder goes to sleep. The neighbor must hold `d->mtx` to return the dongle and
+signal. So the signal always comes after the coder is asleep, and it cannot
+be lost.
+
+Being woken up does not mean the dongle can be taken. A thread can wake up for
+no reason (a spurious wake-up), and another coder woken at the same time may
+take the dongle first. So a coder always checks again after waking up.
 
 ### Uneven start
 
-The OS decides when each thread starts running.
+**What could go wrong**: the OS decides when a thread created with
+`pthread_create` starts running. A thread that starts before `start` and
+`last_compile` are set would read values that are not ready yet.
 
-`main` holds `log_mtx` while it creates every thread and sets `start` and every
-`last_compile`. Coders and the monitor lock `log_mtx` first, so all of them
-start after the start time is set.
+**How it is prevented**: `main` holds `log_mtx` while it creates every thread,
+and releases it only after writing `start` and every coder's `last_compile`.
+Coders and the monitor first try to lock `log_mtx` when they start. So no one
+can go further until the start time is set.
 
-Even-numbered coders wait `time_to_compile / 2` before their first request, so
-they cannot take the dongles before their odd-numbered neighbors (see
-"4. Delayed start for even numbers").
+Also, even-numbered coders wait `time_to_compile / 2` before their first
+request. This way, an even-numbered coder never takes the dongles before
+their odd-numbered neighbors (see "4. Delayed start for even numbers").
 
 ### Waking threads at the stop
 
-On stop, the monitor broadcasts on every dongle's `cond`, so coders waiting
-for a dongle wake up and leave. Compile, debug and refactor use `sleep_ms`,
-which sleeps 0.5 ms at a time and returns as soon as `is_stopped` is set.
+**What could go wrong**: when the simulation stops, a coder asleep while
+waiting for a dongle would never be woken up. `pthread_join` would never
+return, and the program would never end.
+
+**How it is prevented**: on stop, the monitor calls `pthread_cond_broadcast`
+on every dongle's `cond`. Every coder waiting for a dongle wakes up, sees
+`is_stopped`, and leaves.
+Compile, debug and refactor wait in `sleep_ms`. `sleep_ms` sleeps 0.5 ms at a
+time and checks `is_stopped` each time. If it is set, `sleep_ms` returns at
+once.
 
 ### One coder
 
-With one dongle, compiling is impossible. The coder logs one dongle and waits
+**What could go wrong**: with one coder, there is only one dongle. Their left
+and right dongles are the same one, so the usual code for taking two dongles
+would lock the same mutex twice, and the coder would wait for themselves
+forever.
+
+**How it is prevented**: the coder logs one taken dongle and waits
 `time_to_burnout` in `sleep_ms`. They never wait on a mutex or a condition
 variable, so they leave right after the monitor prints `burned out`.
 
 ### Setup failures
 
+**What could go wrong**: if only some of the coder threads can be created,
+starting anyway would run the simulation with only those coders. The missing
+coders never compile, so a `burned out` would be printed for a coder who never
+ran.
+
+**How it is prevented**: if any coder thread cannot be created, `is_stopped`
+is set before the start. The created threads stop right after they start, so
+`main` joins them with `pthread_join` and exits with status 1.
+
 If memory, a mutex or a condition variable cannot be set up, everything
-created so far is freed and the program exits with status 1. If a coder thread
-cannot be created, `is_stopped` is set before the start, the created threads
-are joined, and the program exits with status 1.
+created so far is destroyed and freed, and the program exits with status 1.
 
 ## Thread synchronization mechanisms
 
@@ -608,72 +660,88 @@ priorityが同じになることがある。たとえば開始直後の`edf`で�
 
 ## Blocking cases handled
 
-実装で対処した並行処理の問題と、その対処を並べる。
+このプログラムで対処した並行処理の問題を、1つずつ「何が起きうるか」と「どう防いでいるか」の順に書く。
 
 ### デッドロックとCoffman条件
 
-デッドロックが起きるには、Coffman条件の4つ（相互排除、保持して待つ、横取りできない、循環して待つ）が全部そろう必要がある。
-このプログラムはドングルとmutexのそれぞれで1つずつ崩している。
+デッドロックは、次の4つの条件（Coffman条件）が全部そろったときに起きる。
 
-- ドングルでは「保持して待つ」を崩す。コーダーは2個のドングルのmutexを持ったまま、2個を一度に取るか、1個も取らない。待っている間はドングルを1個も持たず、持つのは`time_to_compile`で必ず終わるcompileの間だけである。
-- mutexでは「循環して待つ」を崩す。全スレッドが同じ順でmutexを持つ（[mutexを持つ順](#mutexを持つ順)）。
+1. 相互排除：1つの資源を同時に1人しか使えない
+2. 保持して待つ：資源を持ったまま、別の資源を待つ
+3. 横取りできない：人が持っている資源を取り上げられない
+4. 循環して待つ：AがBを待ち、BがAを待つ、のように待ちが輪になる
+
+1つでも崩せばデッドロックは起きない。このプログラムでは、ドングルとmutexでそれぞれ1つずつ崩している。
+
+- ドングルでは「保持して待つ」を崩している。コーダーは2本のドングルを一度に取るか、1本も取らない。1本だけ持って待つことはない。ドングルを持つのはcompileの間だけで、compileは`time_to_compile`たてば必ず終わる。
+- mutexでは「循環して待つ」を崩している。どのスレッドも、決まった同じ順番でmutexを取る（[mutexを持つ順](#mutexを持つ順)）。そのため、待ちが輪になることはない。
 
 ### 飢餓
 
-待っている人のうちpriorityが一番小さい人を`P`とする。
-`P`は両方の列の一番上にいるので、待つのはドングルが使用中のとき（`time_to_compile`で返る）とクールダウンのとき（`dongle_cooldown`で明ける）だけである。
-後から来た人は、priorityが`P`より小さくなければ`P`を追い越せない。
-`edf`では、締め切りが一番早い人が遅い人に追い越されることはない。
+飢餓とは、ある人がいつまでもドングルをもらえず、ほかの人ばかりが取り続けることである。
 
-`fifo`は締め切りを見ずに渡すので、余裕の少ない入力ではburn outすることがある。課題がburn outしないことを求めているのは、間に合う値での`edf`だけである。
+待っている人のうち、priorityが一番小さい人を`P`とする。`P`は、自分が欲しい2本のドングルのどちらの待ち行列でも先頭にいる。そのため`P`が待つのは、次の2つの場合だけである。
+
+- ドングルを隣の人が使っているとき。compileが終われば返ってくる。
+- ドングルがクールダウン中のとき。`dongle_cooldown`たてば使えるようになる。
+
+後から並んだ人は、priorityが`P`より小さくない限り、`P`を追い越せない。`edf`では、締め切りが一番近い人が、締め切りの遠い人に追い越されることはない。
+
+`fifo`は締め切りを見ずに、並んだ順に渡す。そのため、時間に余裕のない値ではburn outすることがある。課題がburn outしないことを求めているのは、間に合う値を与えたときの`edf`だけである。
 
 ### クールダウン
 
-ドングルはクールダウンが明ける時刻`available_at`を持つ。
-クールダウンだけを待つ人は`available_at`まで`pthread_cond_timedwait`で眠るので、誰も合図を出さなくても時刻どおりに起きる。
+ドングルは、クールダウンが終わる時刻`available_at`を覚えている。
+クールダウンが終わるのを待つだけの人は、`pthread_cond_timedwait`で`available_at`まで眠る。ほかの人から合図が来なくても、その時刻になれば自分で起きる。
 
 ### burn outの検出
 
-`last_compile`はcompileを始めるたびに書く。
-モニターは約1ミリ秒ごとに全員を調べ、`now - last_compile >= time_to_burnout`ならすぐにburn outを出す。
-`is_stopped`を立てるのと`burned out`を出すのは同じ`log_mtx`の中なので、その後にほかのログは出ない。
-1人で`time_to_burnout`が800なら、800か801に出る。
+`last_compile`は、compileを始めるたびにその時刻で書き換える。
+モニターは約1ミリ秒ごとに全員を調べ、`now - last_compile >= time_to_burnout`になった人がいれば、すぐに`burned out`を出す。
+`is_stopped`を立てることと`burned out`を出すことは、同じ`log_mtx`を持ったまま続けて行う。そのため、`burned out`の後にほかのログが出ることはない。
+たとえばコーダーが1人で`time_to_burnout`が800なら、`burned out`は800か801に出る。
 
 ### ログの直列化
 
-どのログも`log_mtx`を持って出し、出す前に同じmutexの中で`is_stopped`を調べる。
-そのため2つのログが1行に混ざらず、止まった後は何も出ない。
+どのログも、`log_mtx`を持っている間に出す。出す前には、同じ`log_mtx`の中で`is_stopped`が立っていないかを調べる。
+そのため、2つのログが1行の中で混ざることはなく、止まった後にログが出ることもない。
 
-### 起こす合図の取りこぼし
+### 合図の取りこぼし（lost wake-up）
 
-コーダーは、取れないと調べてから眠るまで`d->mtx`を持ち続け、`pthread_cond_wait`が眠るときに放す。隣の人は`d->mtx`を持たないとドングルを返して合図を出せないので、合図が眠る前に来て届かずに終わることはない。
-起きても取れるとは限らない（spurious wakeup、先に起きた人が取る）ので、起きたら必ず調べ直す。
+**起きうること**：コーダーが「ドングルはまだ取れない」と調べてから実際に眠るまでの間に、隣の人がドングルを返して合図を出すかもしれない。合図はそのとき眠っている人にしか届かない。そのため、これから眠る人は合図を受け取れず、ドングルが空いたのにずっと眠ったままになる。
 
-### 開始のずれ
+**防ぎ方**：コーダーは、調べてから眠るまでずっと`d->mtx`を持っている。`pthread_cond_wait`は、眠るのと同時に`d->mtx`を放す。隣の人は、`d->mtx`を取らないとドングルを返せず、合図も出せない。そのため、合図が出るのは必ずコーダーが眠った後になり、取りこぼすことはない。
 
-スレッドがいつ動き出すかはOSが決める。
+また、起こされても取れるとは限らない。理由もなく起きることがあり（spurious wakeup）、同時に起こされた別の人が先に取ることもある。そのため、起きたら必ずもう一度調べ直す。
 
-`main`は`log_mtx`を持ったまま全スレッドを作り、`start`と全員の`last_compile`を決めてから放す。
-コーダーもモニターも最初に`log_mtx`を待つので、開始時刻が決まってから全員が動き出す。
+### スレッドが動き出す時刻のずれ
 
-偶数の人は最初の申し込みの前に`time_to_compile / 2`待つ。
-これで、偶数の人が隣の奇数の人より先にドングルを取ることはない（Designの「4. 偶数の人の開始を遅らせる」）。
+**起きうること**：`pthread_create`で作ったスレッドがいつ動き出すかは、OSが決める。開始時刻`start`や`last_compile`を決める前にスレッドが動き出すと、決まっていない値を読んでしまう。
+
+**防ぎ方**：`main`は`log_mtx`を持ったまま全スレッドを作り、`start`と全員の`last_compile`を書き込んでから`log_mtx`を放す。コーダーもモニターも、動き出すと最初に`log_mtx`を取ろうとする。そのため、開始時刻が決まるまで、誰も先に進めない。
+
+また、偶数番号の人は、最初にドングルを申し込む前に`time_to_compile / 2`だけ待つ。そうすることで、偶数番号の人が隣の奇数番号の人より先にドングルを取ることはなくなる（Designの「4. 偶数の人の開始を遅らせる」）。
 
 ### 止まったときに待っているスレッドを起こす
 
-止まるとき、モニターは全ドングルの`cond`にbroadcastし、ドングルを待つコーダーを起こす。
-compile、debug、refactorは`sleep_ms`で待つ。`sleep_ms`は0.5ミリ秒ずつ眠り、`is_stopped`が立ったらすぐに戻る。
+**起きうること**：シミュレーションが止まったとき、ドングルを待って眠っているコーダーがいると、誰にも起こされずに眠り続ける。すると`pthread_join`がいつまでも終わらず、プログラムが終わらない。
+
+**防ぎ方**：止めるとき、モニターは全ドングルの`cond`に`pthread_cond_broadcast`を出す。ドングルを待っていたコーダーは全員起きて、`is_stopped`を見て抜ける。
+compile、debug、refactorの間は`sleep_ms`で待っている。`sleep_ms`は0.5ミリ秒ずつ眠り、そのたびに`is_stopped`を調べる。立っていればすぐに戻る。
 
 ### コーダーが1人のとき
 
-ドングルが1個しかないので、compileできない。
-そのコーダーはドングルを取ったログを1回出し、`sleep_ms`で`time_to_burnout`待つ。
-mutexや条件変数では待たないので、モニターが`burned out`を出したらすぐに抜ける。
+**起きうること**：コーダーが1人だと、ドングルも1本しかない。左右のドングルが同じ1本になるので、2本を取るいつもの処理を使うと、同じmutexを2回取ろうとして、自分自身を待って止まってしまう。
+
+**防ぎ方**：そのコーダーは、ドングルを取ったログを1回だけ出し、`sleep_ms`で`time_to_burnout`だけ待つ。mutexや条件変数では待たないので、モニターが`burned out`を出したら、すぐに抜けて終わる。
 
 ### 準備やスレッド作成に失敗したとき
 
-メモリ、mutex、条件変数を用意できなければ、それまでに作ったものを壊して解放し、終了コード1で終わる。
-コーダーのスレッドを作れなければ、開始の前に`is_stopped`を立て、作れたスレッドをjoinして終了コード1で終わる。
+**起きうること**：コーダーのスレッドを途中までしか作れなかったとき、そのまま始めると、作れた人だけでシミュレーションが進んでしまう。作れなかった人は一度もcompileしないので、実際には動いていない人の`burned out`が出ることになる。
+
+**防ぎ方**：コーダーのスレッドを1本でも作れなければ、開始する前に`is_stopped`を立てる。作れたスレッドは動き出してすぐに止まるので、それらを`pthread_join`で待ってから、終了コード1で終わる。
+
+メモリ、mutex、条件変数を用意できなかったときは、それまでに作ったものを壊して解放し、終了コード1で終わる。
 
 ## Thread synchronization mechanisms
 
