@@ -6,12 +6,11 @@
 /*   By: tsito <tsito@student.42tokyo.jp>           +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/14 15:19:31 by tsito             #+#    #+#             */
-/*   Updated: 2026/12/16 23:48:43 by tsito            ###   ########.fr       */
+/*   Updated: 2026/12/26 14:33:51 by tsito            ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "codexion.h"
-#include <pthread.h>
 #include <stdlib.h>
 
 void	free_dongles_and_coders(t_sim *sim)

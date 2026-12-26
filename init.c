@@ -6,12 +6,11 @@
 /*   By: tsito <tsito@student.42tokyo.jp>           +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/14 14:42:29 by tsito             #+#    #+#             */
-/*   Updated: 2026/12/16 23:22:47 by tsito            ###   ########.fr       */
+/*   Updated: 2026/12/26 14:34:05 by tsito            ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "codexion.h"
-#include <pthread.h>
 #include <stdlib.h>
 
 static int	init_dongles(t_sim *sim)
